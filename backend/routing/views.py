@@ -18,6 +18,21 @@ def health(_request):
 
 
 def geocode(place):
+    try:
+        response = SESSION.get(
+            getattr(settings, "GEOCODING_FALLBACK_URL", "https://geocoding-api.open-meteo.com/v1/search"),
+            params={"name": place, "count": 1, "language": "en", "format": "json"},
+            timeout=12,
+        )
+        response.raise_for_status()
+        results = response.json().get("results") or []
+        if results:
+            found = results[0]
+            label = ", ".join(part for part in (found.get("name"), found.get("admin1"), found.get("country")) if part)
+            return {"lat": float(found["latitude"]), "lon": float(found["longitude"]), "label": label or place}
+    except (requests.RequestException, ValueError, TypeError, KeyError, IndexError):
+        pass
+
     response = SESSION.get(settings.GEOCODING_URL, params={"q": place, "format": "jsonv2", "limit": 1}, timeout=12)
     response.raise_for_status()
     found = response.json()
